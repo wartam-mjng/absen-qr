@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>PRESENSI QR - SMP Negeri 4 Majenang</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #d1d5db;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Bingkai Utama Aplikasi */
+        .app-shell {
+            width: 100%;
+            max-width: 480px;
+            height: 96vh;
+            background-color: #f0f2f5;
+            position: relative;
+            overflow-y: auto;
+            border-radius: 40px;
+            border: 8px solid #ffffff;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            display: flex;
+            flex-direction: column;
+            transition: filter 0.3s ease;
+        }
+
+        .app-shell.blurred {
+            filter: blur(10px);
+            pointer-events: none;
+        }
+
+        /* Kartu Login Overlay */
+        #login-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(4px);
+            padding: 20px;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #login-overlay.hidden-login {
+            opacity: 0;
+            visibility: hidden;
+            transform: scale(1.1);
+        }
+
+        .login-card {
+            background: white;
+            width: 100%;
+            max-width: 340px;
+            padding: 32px;
+            border-radius: 32px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            text-align: center;
+            transform: translateY(0);
+            transition: transform 0.3s ease;
+        }
+
+        /* Scrollbar tersembunyi */
+        .app-shell::-webkit-scrollbar { width: 0px; }
+
+        #reader {
+            width: 100%;
+            border-radius: 28px;
+            overflow: hidden;
+            border: 6px solid white !important;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        #reader__scan_region { background: #000; }
+        #reader__dashboard_section_swaplink { display: none !important; }
+        video { object-fit: cover !important; }
+
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(to bottom, transparent, #3b82f6);
+            box-shadow: 0 0 20px #3b82f6;
+            animation: scanMove 2.5s linear infinite;
+            z-index: 10;
+        }
+
+        @keyframes scanMove {
+            0% { top: 0%; }
+            100% { top: 100%; }
+        }
+
+        .android-card {
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+
+        select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236B7280'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 1rem center;
+            background-size: 1.25rem;
+        }
+
+        .logo-frame {
+            background-color: white;
+            border-radius: 50%;
+            padding: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+            border: 4px solid rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Overlay Login -->
+    <div id="login-overlay">
+        <div class="login-card">
+            <div class="flex justify-center mb-6">
+                <div class="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center">
+                    <svg class="w-10 h-10 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002-2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                </div>
+            </div>
+            <h2 class="text-2xl font-black text-gray-800 mb-2">Akses Terbatas</h2>
+            <p class="text-sm text-gray-400 mb-6">Masukkan kode akses petugas</p>
+            
+            <input type="password" id="login-pass" 
+                   class="w-full bg-gray-50 border-2 border-gray-100 px-4 py-4 rounded-2xl text-center text-xl font-bold focus:border-blue-500 focus:outline-none transition-all mb-4" 
+                   placeholder="••••">
+            
+            <button onclick="handleLogin()" 
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 active:scale-95 transition-all">
+                Masuk Sekarang
+            </button>
+            <p id="error-msg" class="text-red-500 text-xs mt-3 font-bold opacity-0 transition-opacity">Kode salah, silakan coba lagi</p>
+        </div>
+    </div>
+
+    <!-- Bingkai Luar Aplikasi (App Shell) -->
+    <div id="main-shell" class="app-shell blurred">
+        
+        <!-- Header / Top Bar -->
+        <nav class="bg-blue-700 text-white px-6 pt-10 pb-12 shadow-xl rounded-b-[45px] text-center relative z-20">
+            <div class="flex flex-col items-center space-y-4">
+                <div class="w-28 h-28 mb-2 logo-frame flex items-center justify-center overflow-hidden">
+                    <img src="https://lh3.googleusercontent.com/d/1mjjCOwWRwU41pzxfS41w4FzcxiGj7ib2" 
+                         alt="Logo SMPN 4 Majenang" 
+                         id="school-logo" 
+                         class="w-full h-full object-contain">
+                </div>
+
+                <div class="w-full">
+                    <h1 class="text-3xl font-black tracking-tight leading-none">PRESENSI QR</h1>
+                    <p class="text-blue-200 text-sm font-bold uppercase tracking-widest mt-2">SMP Negeri 4 Majenang</p>
+                </div>
+
+                <div class="relative w-full max-w-xs mt-4">
+                    <label class="text-xs font-black text-blue-100 uppercase mb-2 block tracking-[0.2em]">Pilih Kelas Tujuan</label>
+                    <select id="kelas-select" class="w-full bg-white text-gray-800 px-5 py-4 rounded-2xl font-bold text-base shadow-lg focus:outline-none focus:ring-4 focus:ring-blue-400/50 transition-all">
+                        <option value="" disabled selected>Memuat daftar kelas...</option>
+                    </select>
+                </div>
+                
+                <button onclick="location.reload()" class="absolute top-8 right-6 p-2.5 bg-blue-600 rounded-2xl shadow-lg active:scale-90 transition-transform">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+            </div>
+        </nav>
+
+        <main class="flex-grow px-4 -mt-8 relative z-10">
+            <div class="relative">
+                <div id="reader"></div>
+                <div id="scan-anim" class="hidden absolute inset-0 pointer-events-none p-4">
+                    <div class="relative w-full h-full">
+                        <div class="scan-line"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="result-container" class="mt-6 transform transition-all duration-500 scale-90 opacity-0 pointer-events-none">
+                <div class="android-card p-5 flex items-center space-x-4 border-l-[10px] border-blue-600 shadow-xl">
+                    <div class="flex-shrink-0 w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center">
+                        <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p id="target-kelas-label" class="text-[10px] font-black text-blue-600 uppercase tracking-widest mb-1"></p>
+                        <p id="scanned-result" class="text-lg font-bold text-gray-800 truncate"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8 mb-20">
+                <div class="flex items-center justify-between px-2 mb-4">
+                    <h2 class="text-gray-400 font-black text-[11px] uppercase tracking-[0.15em]">Riwayat Hari Ini</h2>
+                    <span class="bg-blue-600 text-white px-3 py-1 rounded-full text-[10px] font-black shadow-md" id="log-count">0 SCAN</span>
+                </div>
+                <div id="log-list" class="space-y-3">
+                    <div class="text-center py-10">
+                        <p class="text-gray-300 text-xs italic">Menunggu pindaian pertama...</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="py-4 text-center text-[10px] text-gray-400 font-bold uppercase tracking-widest">
+            &copy; 2024 SMPN 4 MAJENANG
+        </footer>
+
+    </div>
+
+    <!-- UI Toast -->
+    <div id="toast" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 px-8 py-4 rounded-full bg-gray-900 text-white text-sm shadow-2xl transition-all duration-500 translate-y-32 opacity-0 z-50 flex items-center">
+        <div id="toast-spinner" class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-3"></div>
+        <span id="toast-msg" class="font-medium">Proses...</span>
+    </div>
+
+    <script>
+        const CONFIG_URL = "https://script.google.com/macros/s/AKfycbx8nd-Fg7bPRCXlpIWfrAxFH7lYrPWcG1liAj5Fhq6VYjFwd0qim6ROcIkBXNGY1JunYQ/exec"; 
+        const PASS_KEY = "Majenang4"; // Ganti kode akses ini sesuai kebutuhan (jangan pakai 1234)
+
+        const html5QrCode = new Html5Qrcode("reader");
+        const kelasSelect = document.getElementById('kelas-select');
+        const resultContainer = document.getElementById('result-container');
+        const scannedResultText = document.getElementById('scanned-result');
+        const targetKelasLabel = document.getElementById('target-kelas-label');
+        const logList = document.getElementById('log-list');
+        const logCountLabel = document.getElementById('log-count');
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toast-msg');
+        const toastSpinner = document.getElementById('toast-spinner');
+        const scanAnim = document.getElementById('scan-anim');
+        
+        const loginOverlay = document.getElementById('login-overlay');
+        const mainShell = document.getElementById('main-shell');
+        const loginPass = document.getElementById('login-pass');
+        const errorMsg = document.getElementById('error-msg');
+
+        let count = 0;
+        let daftarKelas = [];
+
+        // --- Riwayat & anti-ganda tersimpan di perangkat (per hari) ---
+        const HARI_INI = new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD lokal
+        const KUNCI_LOG = 'presensi-qr-log-' + HARI_INI;
+        let riwayat = [];
+        try { riwayat = JSON.parse(localStorage.getItem(KUNCI_LOG) || '[]'); } catch (e) { riwayat = []; }
+        function simpanRiwayat() {
+            try { localStorage.setItem(KUNCI_LOG, JSON.stringify(riwayat)); } catch (e) {}
+        }
+        function sudahDipindai(text, kelasNama) {
+            return riwayat.some(r => r.data === text && r.kelas === kelasNama);
+        }
+
+        function handleLogin() {
+            if (loginPass.value === PASS_KEY) {
+                // Sembunyikan Overlay
+                loginOverlay.classList.add('hidden-login');
+                mainShell.classList.remove('blurred');
+                
+                // Mulai ambil data setelah login sukses
+                muatRiwayat();
+                fetchConfig();
+            } else {
+                errorMsg.classList.remove('opacity-0');
+                loginPass.classList.add('border-red-400');
+                setTimeout(() => {
+                    errorMsg.classList.add('opacity-0');
+                    loginPass.classList.remove('border-red-400');
+                }, 2000);
+            }
+        }
+
+        // Support tekan Enter di keyboard
+        loginPass.addEventListener("keypress", function(event) {
+            if (event.key === "Enter") handleLogin();
+        });
+
+        // Daftar kelas ditanam langsung dari spreadsheet PRESENSI (26 Des 2026),
+        // tidak lagi bergantung pada server konfigurasi yang aksesnya terbatas.
+        const DAFTAR_KELAS_TERTANAM = [
+            {
+                        "nama": "Kelas 7A",
+                        "url": "https://script.google.com/macros/s/AKfycbzafMpFTif2jrPYVLbUirP6tXsHfScwHwM9L7MKxhbOCklKGGjsryxSa-rnIQaNRJ-dpA/exec"
+            },
+            {
+                        "nama": "Kelas 7B",
+                        "url": "https://script.google.com/macros/s/AKfycbwhz2BMjAHRUJ1_l9z4q5QYDh4uDBrvjhZysHh1WvUymXam8ujrHqVKupBBt1n3U7lKAg/exec"
+            },
+            {
+                        "nama": "Kelas 7C",
+                        "url": "https://script.google.com/macros/s/AKfycbzhy4TsaENy5ZX8sUArd0Zm_l2o-8Xwt41VoBRs-eIYpsN90tKSa36dUEL0vH_jPjum/exec"
+            },
+            {
+                        "nama": "Kelas 7D",
+                        "url": "https://script.google.com/macros/s/AKfycbwISnTYNHyeTCU5Bqpp7w11OVqBXEGLCym-MF6FGS8yV8tmAK0df5HNdPLqIPvOAgZTLw/exec"
+            },
+            {
+                        "nama": "Kelas 7E",
+                        "url": "https://script.google.com/macros/s/AKfycbxMAFmtnm2DL_mivmoNTSx9Drm9Up33jdggMLcQYHHPbJIhHnuVVjcBYzPpSZF26CnP/exec"
+            },
+            {
+                        "nama": "Kelas 7F",
+                        "url": "https://script.google.com/macros/s/AKfycbwNzgSAD_ZnQbwL6tdzn72BFNiWhfyPMSq4jvKxZ5_L5zJc97pjELZ7Kgf5KKEqNPjMFQ/exec"
+            },
+            {
+                        "nama": "Kelas 8A",
+                        "url": "https://script.google.com/macros/s/AKfycbxElNoQ3TXhZ1Hh2W1r0_uKmb1Rc5pWd94fHO96HKjBXnUw4oymwQ9K-boTrfimEh6M/exec"
+            },
+            {
+                        "nama": "Kelas 8B",
+                        "url": "https://script.google.com/macros/s/AKfycbxaI6sETzn-1U5yG5wBj58oRgD3Y3qAq35OUaRdePOkN5dNrLYfTVXA_IezZbR-9b9b/exec"
+            },
+            {
+                        "nama": "Kelas 8C",
+                        "url": "https://script.google.com/macros/s/AKfycbyw24fVVdBE_01KvHHfXLJobTfhW3QEBrcTDVv0xLOU8OHu4iZVkr2FUUJs_Z0oYvQ/exec"
+            },
+            {
+                        "nama": "Kelas 8D",
+                        "url": "https://script.google.com/macros/s/AKfycbxXPKsD3sICLRrKWFs1W3mEall23vZlm6lIjQEWTaYP7awtmB14i2s-JbJI4IhLv8V9rA/exec"
+            },
+            {
+                        "nama": "Kelas 8E",
+                        "url": "https://script.google.com/macros/s/AKfycbxX1ZZXsOq5pXdE_C0PJBR_N7pKXgvvJxbyePWQinMRwXA3jwOKmlK29Pmw8Cg3dJwk/exec"
+            },
+            {
+                        "nama": "Kelas 8F",
+                        "url": "https://script.google.com/macros/s/AKfycbwTiSA938-ZxcEI5K8UPYjGfp5gKgmWSVTRSDurpA4QRBf6B_iX751C5bZY0VOdbaNu/exec"
+            },
+            {
+                        "nama": "Kelas 9A",
+                        "url": "https://script.google.com/macros/s/AKfycbyQ3qXVh1u78nrHucRvs99EkrxsQMig3x3pKEZZBYX7MdfjhGiNuEe4UwB3bQy4K2Yitg/exec"
+            },
+            {
+                        "nama": "Kelas 9B",
+                        "url": "https://script.google.com/macros/s/AKfycbx9eVdiutvUVzrafNFShC11Nk0Pp3MppArfUvv118LtF1IuwMUby7e0GaylOr5ndORM/exec"
+            },
+            {
+                        "nama": "Kelas 9C",
+                        "url": "https://script.google.com/macros/s/AKfycbxQWK08fvL-z_7VxqOY-QeUNhEGN_LMMH8LNtbI0yqvRBORJrqXMpMJDgp1IH-x0Tql/exec"
+            },
+            {
+                        "nama": "Kelas 9D",
+                        "url": "https://script.google.com/macros/s/AKfycbx4DzJBRuQCrWkloYNT-XAwoK_sVxrGE165Ry2zGQtyHV8DR_Suecst4UacJzOYDCTb/exec"
+            },
+            {
+                        "nama": "Kelas 9E",
+                        "url": "https://script.google.com/macros/s/AKfycbxMlFmkMRLoBDPfTkwKqLCDrsEX0scYHPVouCO7eYUAX5tvIva2B73F7M-UtMVvzY59/exec"
+            },
+            {
+                        "nama": "Kelas 9F",
+                        "url": "https://script.google.com/macros/s/AKfycbw8yKVhQzD-079PdENvjAlz2IEWTHg19W6qhbp8XiXXzXDDhFiz5Q6DGH-85Yv9DyH8nA/exec"
+            }
+];
+
+        async function fetchConfig() {
+            daftarKelas = DAFTAR_KELAS_TERTANAM;
+            kelasSelect.innerHTML = '';
+            daftarKelas.forEach((item, index) => {
+                const opt = document.createElement('option');
+                opt.value = item.url;
+                opt.textContent = item.nama;
+                if (index === 0) opt.selected = true;
+                kelasSelect.appendChild(opt);
+            });
+            startScanner();
+        }
+
+        function showToast(message, type = 'info') {
+            toastMsg.textContent = message;
+            toastSpinner.style.display = (type === 'loading') ? 'block' : 'none';
+            toast.classList.remove('translate-y-32', 'opacity-0');
+            if (type !== 'loading') {
+                setTimeout(() => {
+                    toast.classList.add('translate-y-32', 'opacity-0');
+                }, 2000);
+            }
+        }
+
+        function tampilLog(data, kelasNama, timeStr, status) {
+            if (count === 0) logList.innerHTML = '';
+            count++;
+            logCountLabel.textContent = count + " SCAN";
+            
+            const div = document.createElement('div');
+            div.className = "android-card p-4 flex justify-between items-center";
+            div.innerHTML = `
+                <div class="overflow-hidden">
+                    <p class="text-sm font-bold text-gray-800 truncate">${data}</p>
+                    <div class="flex items-center mt-1">
+                        <span class="text-[9px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md mr-2">${kelasNama}</span>
+                        <p class="text-[10px] text-gray-400 font-medium">${timeStr}</p>
+                    </div>
+                </div>
+                <div class="${status === 'terverifikasi' ? 'bg-green-50' : 'bg-amber-50'} p-2 rounded-xl" title="${status === 'terverifikasi' ? 'Terkonfirmasi server' : 'Terkirim, belum terverifikasi server'}">
+                    <svg class="w-4 h-4 ${status === 'terverifikasi' ? 'text-green-500' : 'text-amber-500'}" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>
+                </div>`;
+            logList.prepend(div);
+        }
+
+        function addLog(data, kelasNama, status) {
+            const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            riwayat.push({ data, kelas: kelasNama, waktu: timeStr, status });
+            simpanRiwayat();
+            tampilLog(data, kelasNama, timeStr, status);
+        }
+
+        function muatRiwayat() {
+            // Tampilkan kembali riwayat hari ini setelah halaman dimuat ulang
+            [...riwayat].forEach(r => tampilLog(r.data, r.kelas, r.waktu, r.status));
+        }
+
+        async function sendToSheets(text) {
+            const selectedUrl = kelasSelect.value;
+            const selectedText = kelasSelect.options[kelasSelect.selectedIndex].text;
+            showToast("Mengirim ke " + selectedText, "loading");
+
+            const finalUrl = `${selectedUrl}?sdata=${encodeURIComponent(text)}`;
+            try {
+                // Coba baca jawaban server (perlu Apps Script mengembalikan JSON, lihat catatan)
+                const resp = await fetch(finalUrl, { method: 'GET' });
+                const isi = await resp.text();
+                let statusServer = null;
+                try { statusServer = JSON.parse(isi).status; } catch (e) {}
+                if (statusServer === 'ok' || statusServer === 'sudah_tercatat') {
+                    showToast(statusServer === 'ok' ? "Terkonfirmasi Server!" : "Sudah Tercatat di Server");
+                    addLog(text, selectedText, 'terverifikasi');
+                } else if (resp.ok) {
+                    showToast("Terkirim (belum terverifikasi)");
+                    addLog(text, selectedText, 'terkirim');
+                } else {
+                    showToast("Server Menolak (" + resp.status + ")", "error");
+                }
+            } catch (e) {
+                // Server tidak bisa dibaca (CORS): kirim ulang mode no-cors, tandai belum terverifikasi
+                try {
+                    await fetch(finalUrl, { method: 'GET', mode: 'no-cors' });
+                    showToast("Terkirim (belum terverifikasi)");
+                    addLog(text, selectedText, 'terkirim');
+                } catch (e2) {
+                    showToast("Gagal Sinkron — periksa internet", "error");
+                }
+            }
+        }
+
+        const onScanSuccess = (decodedText) => {
+            if (html5QrCode.getState() !== Html5QrcodeScannerState.SCANNING) return;
+            navigator.vibrate?.(50);
+            html5QrCode.pause(true);
+            scanAnim.classList.add('hidden');
+            
+            const selectedText = kelasSelect.options[kelasSelect.selectedIndex].text;
+            if (sudahDipindai(decodedText, selectedText)) {
+                targetKelasLabel.textContent = "Sudah Dipindai Hari Ini: " + selectedText;
+                scannedResultText.textContent = decodedText;
+                resultContainer.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
+                resultContainer.classList.add('opacity-100', 'scale-100');
+                showToast("Sudah dipindai hari ini, tidak dikirim ulang", "error");
+                setTimeout(() => {
+                    resultContainer.classList.remove('opacity-100', 'scale-100');
+                    resultContainer.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
+                    html5QrCode.resume();
+                    scanAnim.classList.remove('hidden');
+                }, 1800);
+                return;
+            }
+            targetKelasLabel.textContent = "Berhasil: " + selectedText;
+            scannedResultText.textContent = decodedText;
+            
+            resultContainer.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
+            resultContainer.classList.add('opacity-100', 'scale-100');
+            sendToSheets(decodedText);
+
+            setTimeout(() => {
+                resultContainer.classList.remove('opacity-100', 'scale-100');
+                resultContainer.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
+                html5QrCode.resume();
+                scanAnim.classList.remove('hidden');
+            }, 1800);
+        };
+
+        const startScanner = async () => {
+            try {
+                const config = { 
+                    fps: 20, 
+                    qrbox: (viewWidth, viewHeight) => {
+                        const size = Math.min(viewWidth, viewHeight) * 0.7;
+                        return { width: size, height: size };
+                    }
+                };
+                await html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess);
+                scanAnim.classList.remove('hidden');
+            } catch (err) {
+                showToast("Kamera Error", "error");
+            }
+        };
+
+        // window.onload diubah agar tidak langsung fetchConfig, tapi menunggu login
+        window.onload = () => {
+            loginPass.focus();
+        };
+    </script>
+</body>
+</html>
